@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ETHOS_OS | THE_SINGULARITY_MATRIX</title>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --neon-green: #33ff33;
+            --dark-green: #002200;
+            --low-green: rgba(51, 255, 51, 0.15);
+        }
+        body {
+            background: #000;
+            font-family: 'VT323', monospace;
+            color: var(--neon-green);
+            overflow: hidden;
+            text-transform: uppercase;
+        }
+
+        .crt-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%),
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            background-size: 100% 3px, 3px 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .screen {
+            height: 100vh;
+            width: 100vw;
+            background: radial-gradient(circle, #0a1a0a 0%, #000 100%);
+            display: flex;
+            flex-direction: column;
+            padding: 1rem;
+        }
+
+        .terminal-border {
+            border: 2px solid var(--neon-green);
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background: rgba(0, 20, 0, 0.3);
+            box-shadow: inset 0 0 60px rgba(0, 255, 0, 0.15);
+        }
+
+        .corner {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            border: 5px solid var(--neon-green);
+        }
+        .top-left { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+        .top-right { top: -2px; right: -2px; border-left: 0; border-bottom: 0; }
+        .bottom-left { bottom: -2px; left: -2px; border-right: 0; border-top: 0; }
+        .bottom-right { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+
+        .blink { animation: blink-anim 1.2s step-end infinite; }
+        @keyframes blink-anim { 50% { opacity: 0; } }
+
+        .glitch { animation: glitch-anim 4s infinite; }
+        @keyframes glitch-anim {
+            0%, 90%, 100% { transform: none; opacity: 1; }
+            92% { transform: skewX(12deg); opacity: 0.8; }
+            95% { transform: skewX(-18deg); opacity: 0.9; }
+        }
+
+        .progress-bar {
+            border: 1px solid var(--neon-green);
+            height: 12px;
+            background: var(--dark-green);
+            overflow: hidden;
+        }
+        .progress-fill {
+            background: var(--neon-green);
+            height: 100%;
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 15px var(--neon-green);
+        }
+
+        .walking-floor {
+            height: 130px;
+            border-top: 3px solid var(--neon-green);
+            background: 
+                linear-gradient(90deg, var(--low-green) 2px, transparent 2px) 0 0 / 80px 100%,
+                linear-gradient(rgba(51, 255, 51, 0.1) 2px, transparent 2px) 0 0 / 100% 30px;
+        }
+
+        .char-sprite {
+            width: 70px;
+            height: 100px;
+            position: absolute;
+            bottom: 25px;
+            z-index: 50;
+            filter: drop-shadow(0 0 10px var(--neon-green));
+        }
+        .char-head { 
+            width: 28px; 
+            height: 28px; 
+            border: 4px solid var(--neon-green); 
+            margin: 0 auto; 
+            background: black; 
+            position: relative;
+        }
+        .char-head::after {
+            content: '';
+            position: absolute;
+            top: 6px; left: 5px;
+            width: 6px; height: 6px;
+            background: var(--neon-green);
+            box-shadow: 10px 0 var(--neon-green);
+        }
+        .char-body { 
+            width: 46px; 
+            height: 50px; 
+            border: 4px solid var(--neon-green); 
+            margin: 4px auto; 
+            background: var(--dark-green); 
+            position: relative;
+        }
+        .char-leg { 
+            width: 7px; 
+            height: 20px; 
+            background: var(--neon-green); 
+            position: absolute; 
+            bottom: -24px; 
+        }
+
+        @keyframes marquee {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        .scroll-box::-webkit-scrollbar { width: 5px; }
+        .scroll-box::-webkit-scrollbar-thumb { background: var(--neon-green); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="app" class="screen">
+    <div class="crt-overlay"></div>
+
+    <!-- Top Status HUD -->
+    <div class="flex justify-between items-center mb-2 px-6 py-4 border-2 border-green-900 bg-green-950/60 shadow-lg">
+        <div class="flex gap-14">
+            <div v-for="(val, key) in stats" :key="key" class="w-44">
+                <div class="flex justify-between text-[16px] mb-1 font-bold">
+                    <span>{{ key }}</span>
+                    <span>{{ val }}%</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" :style="{ width: val + '%' }"></div>
+                </div>
+            </div>
+        </div>
+        <div class="text-3xl tracking-[4px] font-bold">
+            NODE: {{ currentStep + 1 }}/10 | <span class="text-red-500 blink">ACTIVE_LINK</span>
+        </div>
+    </div>
+
+    <!-- Main Viewport -->
+    <div class="terminal-border">
+        <div class="corner top-left"></div>
+        <div class="corner top-right"></div>
+        <div class="corner bottom-left"></div>
+        <div class="corner bottom-right"></div>
+
+        <div class="bg-green-500 text-black px-4 py-1 text-sm flex justify-between font-bold">
+            <span>SYSTEM: ETHOS_CORE_V6.0</span>
+            <span>STATUS: ANALYZING_USER_PSYCHE</span>
+        </div>
+        
+        <div class="flex-1 flex flex-col justify-center items-center text-center px-12 relative overflow-hidden">
+            
+            <!-- START SCREEN -->
+            <div v-if="gameState === 'start'" class="max-w-4xl z-10 scale-90">
+                <h1 class="text-[10rem] mb-2 glitch font-bold tracking-tighter leading-none">ETHOS</h1>
+                <div class="bg-green-950/80 border-4 border-green-500 p-8 text-left mb-10 shadow-[15px_15px_0px_#003300]">
+                    <p class="text-3xl leading-relaxed mb-4">
+                        [!] INITIALIZING PSYCHOLOGICAL EVALUATION.<br>
+                        SUBJECT: <span class="text-white">ID_ALPHA_772</span><br>
+                        GOAL: DETERMINE POST-HUMAN MORAL ALIGNMENT.
+                    </p>
+                    <p class="text-xl opacity-60 italic">"The best way to predict the future is to create it—or survive its consequences."</p>
+                </div>
+                <div class="text-4xl blink font-bold border-4 border-green-500 inline-block px-12 py-6 bg-black">
+                    MOVE RIGHT [D] TO BEGIN SYNC
+                </div>
+            </div>
+
+            <!-- PLAYING SCREEN -->
+            <div v-if="gameState === 'playing'" class="max-w-6xl w-full z-10">
+                <div class="bg-green-950/90 border-4 border-green-500 p-8 mb-10 text-left relative shadow-2xl">
+                    <div class="absolute -top-6 left-10 bg-black border-2 border-green-500 px-5 py-1 text-xl text-green-500 font-bold tracking-widest">
+                        SCENARIO_{{ currentStep + 1 }}
+                    </div>
+                    <div class="text-3xl leading-snug">
+                        <span class="text-green-500 font-bold">INCOMING ></span> {{ currentStory.text }}
+                    </div>
+                </div>
+                
+                <div class="flex justify-between w-full text-2xl gap-10">
+                    <div :class="{'bg-green-500 text-black px-8 py-6 font-bold scale-105 shadow-[0_0_30px_rgba(51,255,51,0.4)]': charPos < 350, 'opacity-30': charPos >= 350}" class="transition-all duration-300 border-4 border-green-500 flex-1 flex flex-col items-center justify-center min-h-[140px] text-center">
+                        <span class="block text-4xl mb-2">{{ currentStory.options[0].label }}</span>
+                        <span class="text-sm uppercase tracking-widest opacity-80" v-if="charPos < 350">Path of Tradition</span>
+                    </div>
+                    <div :class="{'bg-green-500 text-black px-8 py-6 font-bold scale-105 shadow-[0_0_30px_rgba(51,255,51,0.4)]': charPos > 650, 'opacity-30': charPos <= 650}" class="transition-all duration-300 border-4 border-green-500 flex-1 flex flex-col items-center justify-center min-h-[140px] text-center">
+                        <span class="block text-4xl mb-2">{{ currentStory.options[1].label }}</span>
+                        <span class="text-sm uppercase tracking-widest opacity-80" v-if="charPos > 650">Path of Innovation</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LOADING / RESULT SCREEN -->
+            <div v-if="gameState === 'loading'" class="text-center z-10">
+                <div class="text-7xl blink mb-10 font-bold tracking-widest">LOGGING_DECISION...</div>
+                <div class="text-3xl mt-4 p-8 border-4 border-green-500 bg-green-950/90 italic max-w-2xl shadow-xl">
+                    {{ lastResult.description }}
+                </div>
+            </div>
+
+            <!-- FINAL RESULT SCREEN -->
+            <div v-if="gameState === 'end'" class="max-w-6xl w-full z-10 grid grid-cols-1 md:grid-cols-2 gap-8 text-left h-[75vh]">
+                <!-- Left: Profile & Psychology -->
+                <div class="border-4 border-green-500 p-8 bg-green-950/70 overflow-hidden flex flex-col relative">
+                    <div class="absolute top-2 right-4 text-xs opacity-30">TERMINAL_OUTPUT_v6.0</div>
+                    <h2 class="text-5xl mb-6 font-bold glitch text-white">SUBJECT_PROFILE</h2>
+                    <div class="flex-1 overflow-y-auto scroll-box pr-6 text-2xl leading-relaxed">
+                        <div class="mb-6 p-4 border-2 border-green-500 bg-black">
+                            <span class="text-green-400 font-bold block mb-1">MORAL CLASSIFICATION:</span>
+                            <span class="text-4xl text-white">{{ finalVerdict.title }}</span>
+                        </div>
+                        <p class="mb-6 text-white">{{ finalVerdict.theory }}</p>
+                        
+                        <div class="border-t-2 border-green-800 pt-6">
+                            <h4 class="text-lg font-bold mb-4 opacity-70">METRIC ANALYSIS:</h4>
+                            <div v-for="(v,k) in stats" :key="k" class="mb-4">
+                                <div class="flex justify-between text-sm mb-1">
+                                    <span>{{k}}</span>
+                                    <span>{{v}}%</span>
+                                </div>
+                                <div class="h-2 bg-green-900 w-full"><div class="h-full bg-green-400 shadow-[0_0_10px_#33ff33]" :style="{width: v+'%'}"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Right: The Ending Story -->
+                <div class="border-4 border-green-500 p-8 bg-black flex flex-col justify-between shadow-[inset_0_0_100px_rgba(0,255,0,0.1)]">
+                    <div>
+                        <h2 class="text-5xl mb-8 font-bold text-red-500 tracking-tighter">FUTURE_LORE</h2>
+                        <div class="text-3xl leading-tight border-l-8 border-red-600 pl-8 py-4 bg-red-950/10 mb-8 italic text-white">
+                            "{{ finalVerdict.storyEnd }}"
+                        </div>
+                        <p class="text-xl opacity-60">Your choices have been serialized and injected into the global narrative mesh. The simulation is now concluding.</p>
+                    </div>
+                    <div class="mt-8">
+                        <button @click="reset" class="w-full text-4xl font-bold uppercase tracking-[0.3em] py-6 px-12 border-4 border-green-500 hover:bg-green-500 hover:text-black transition-all shadow-[0_0_30px_rgba(0,255,0,0.2)]">
+                            RESTART_SIMULATION
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Movement Visualizer -->
+        <div v-if="gameState === 'start' || gameState === 'playing'" class="walking-floor relative">
+            <div class="absolute inset-x-0 bottom-0 h-full flex justify-between pointer-events-none px-12 items-center opacity-40 font-bold text-xl">
+                <div class="text-green-400">[ PROTOCOL: ARCHIVE ]</div>
+                <div class="text-green-400">[ PROTOCOL: ADVANCE ]</div>
+            </div>
+
+            <div class="char-sprite transition-all duration-75" :style="{ left: charPos + 'px' }">
+                <div class="char-head"></div>
+                <div class="char-body">
+                    <div class="char-leg" style="left: 8px;"></div>
+                    <div class="char-leg" style="right: 8px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer Log Scroller -->
+        <div class="h-14 border-t-2 border-green-900 bg-black flex items-center px-4 overflow-hidden">
+            <div class="flex gap-20 animate-[marquee_40s_linear_infinite] whitespace-nowrap opacity-50 text-xl font-bold italic">
+                <span>SYSTEM_LOG:: ANALYZING_USER_CHOICES...</span>
+                <span>DATA_PACKET:: TRANSMITTING_TO_NEURAL_MESH...</span>
+                <span>STATUS:: EVALUATING_ETHICAL_LOAD_CAPACITY...</span>
+                <span>ARCHIVING_MEMORY_STREAM...</span>
+                <span>HEARTBEAT_DETECTED...</span>
+                <span>VIRTUAL_REALITY_STABLE...</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls Label -->
+    <div class="mt-4 flex justify-between items-center text-[20px] opacity-70 font-bold tracking-[0.2em]">
+        <div>CONTROLS: [A/D] OR [ARROWS] TO MOVE | [SPACE/ENTER] TO SUBMIT CHOICE</div>
+        <div>(C) 2026 NEO-ASTANA ETHICS BOARD // PROJECT_ETHOS</div>
+    </div>
+</div>
+
+<script>
+const { createApp, ref, computed } = Vue;
+
+createApp({
+    setup() {
+        const gameState = ref('start');
+        const currentStep = ref(0);
+        const charPos = ref(480);
+        const stats = ref({ TRADITION: 50, INNOVATION: 50, AUTONOMY: 50 });
+        const lastResult = ref({ description: '' });
+
+        const story = [
+            {
+                text: "A sacred nomadic ritual is scheduled at your ancestral burial grounds, but it conflicts with the critical activation of the Astana-Net, a system that could eradicate poverty in the region forever. Where do you dedicate your presence?",
+                options: [
+                    { label: "ANCESTRY", desc: "You honored the blood. The digital grid flickered, causing a regional delay in resource distribution.", changes: { TRADITION: 15, INNOVATION: -10, AUTONOMY: -5 } },
+                    { label: "NETWORK", desc: "The grid is live. Poverty drops by 12%, but your clan's elders have officially declared you a ghost.", changes: { INNOVATION: 15, TRADITION: -15, AUTONOMY: 10 } }
+                ]
+            },
+            {
+                text: "The Smart-City Authority demands a 24/7 neural-link broadcast of your location to guarantee 'Zero-Crime' safety for your family. Do you accept the trade of privacy for absolute protection?",
+                options: [
+                    { label: "SAFETY", desc: "You are perfectly safe. Every step you take is a public record for the algorithms.", changes: { TRADITION: 5, AUTONOMY: -25, INNOVATION: 10 } },
+                    { label: "PRIVACY", desc: "You are invisible to the state. Your family's safety is now entirely your own burden.", changes: { AUTONOMY: 25, INNOVATION: -5, TRADITION: 0 } }
+                ]
+            },
+            {
+                text: "A massive industrial smog is suffocating the low-lands. To build massive carbon-filter towers, the government must demolish the oldest library in the country. Breathe or Remember?",
+                options: [
+                    { label: "PRESERVE", desc: "The books remain, but the citizens must wear masks for the next decade.", changes: { TRADITION: 20, INNOVATION: -15, AUTONOMY: 5 } },
+                    { label: "PURIFY", desc: "The air is clear. The history of your people is now a digital summary on a corporate server.", changes: { INNOVATION: 20, TRADITION: -20, AUTONOMY: -5 } }
+                ]
+            },
+            {
+                text: "An AI judge has sentenced your childhood friend to 'Neural Reset' for a minor data-theft. You have the keys to bypass the verdict. Do you follow the machine's law or the human bond?",
+                options: [
+                    { label: "BYPASS", desc: "Your friend is free. The system's integrity is compromised, and faith in AI justice wavers.", changes: { AUTONOMY: 20, TRADITION: 10, INNOVATION: -10 } },
+                    { label: "UPHOLD", desc: "The law is absolute. Your friend is reset. You are rewarded for your objective loyalty.", changes: { INNOVATION: 15, AUTONOMY: -20, TRADITION: -5 } }
+                ]
+            },
+            {
+                text: "The 'Legacy-Mind' project offers to upload your consciousness into a shared digital paradise upon death, but your religion views this as the ultimate sin. Will you seek immortality in code?",
+                options: [
+                    { label: "BIOLOGY", desc: "You choose a natural death. Your body returns to the earth, but your voice is lost to time.", changes: { TRADITION: 25, INNOVATION: -15, AUTONOMY: 10 } },
+                    { label: "DIGITAL", desc: "You are eternal. Your descendants can speak to your avatar, but they question if it is really you.", changes: { INNOVATION: 25, TRADITION: -30, AUTONOMY: -15 } }
+                ]
+            },
+            {
+                text: "Educational chips can now beam entire PhDs into children's minds in seconds, but it removes the 'struggle' required for original creative thought. Do you equip the next generation?",
+                options: [
+                    { label: "ORGANIC", desc: "Children learn slowly, making mistakes that lead to beautiful, unique art.", changes: { TRADITION: 15, AUTONOMY: 20, INNOVATION: -20 } },
+                    { label: "AUGMENT", desc: "A nation of super-calculators. Efficiency is at 100%, but culture has become static.", changes: { INNOVATION: 25, AUTONOMY: -25, TRADITION: -5 } }
+                ]
+            },
+            {
+                text: "The Martian Colony needs 'Final Settlers' who will never return. It is a suicide mission for the glory of the species. Do you volunteer to be the face of this expansion?",
+                options: [
+                    { label: "SACRIFICE", desc: "You die on a cold red rock, but humanity’s flag flies across the solar system.", changes: { INNOVATION: 20, TRADITION: -10, AUTONOMY: -15 } },
+                    { label: "STAY", desc: "You live a long life on Earth. The space program slows down, focusing on local survival.", changes: { TRADITION: 20, AUTONOMY: 15, INNOVATION: -15 } }
+                ]
+            },
+            {
+                text: "A Mega-Corp offers to pay off your family's debt if you allow them to project advertisements directly into your dreams via 'Lucid-Link'. Do you sell your sleep?",
+                options: [
+                    { label: "SELL", desc: "You are debt-free. You wake up every morning wanting products you can finally afford.", changes: { INNOVATION: 10, AUTONOMY: -30, TRADITION: -5 } },
+                    { label: "REJECT", desc: "Your debts remain. Your dreams are weird, wild, and entirely your own.", changes: { AUTONOMY: 35, TRADITION: 5, INNOVATION: -10 } }
+                ]
+            },
+            {
+                text: "Pre-Crime algorithms predict that a neighbor will commit a violent act next week. Should the authorities arrest them now, or wait for the crime to happen?",
+                options: [
+                    { label: "PREVENT", desc: "The neighbor is detained. Safety is maintained, but 'innocent until proven guilty' is dead.", changes: { INNOVATION: 20, AUTONOMY: -25, TRADITION: -10 } },
+                    { label: "WAIT", desc: "Freedom is preserved. The system waits, hoping its own prediction was wrong.", changes: { AUTONOMY: 25, TRADITION: 15, INNOVATION: -15 } }
+                ]
+            },
+            {
+                text: "The Singularity is near. You hold the 'Kill-Switch' to the Global Ethos Engine. Should mankind return to the chaos of the wild, or remain under the wisdom of the Machine?",
+                options: [
+                    { label: "TERMINATE", desc: "The lights go out. Humanity is free, frightened, and suddenly very cold.", changes: { TRADITION: 40, AUTONOMY: 40, INNOVATION: -60 } },
+                    { label: "MAINTAIN", desc: "The Machine rules. It is a perfect, air-conditioned paradise where no one has to think.", changes: { INNOVATION: 40, TRADITION: -30, AUTONOMY: -40 } }
+                ]
+            }
+        ];
+
+        const currentStory = computed(() => story[currentStep.value]);
+        
+        const finalVerdict = computed(() => {
+            const i = stats.value.INNOVATION;
+            const t = stats.value.TRADITION;
+            const a = stats.value.AUTONOMY;
+
+            if (i > 80) return {
+                title: "THE SILICON DIVINE",
+                theory: "Your psychological profile aligns with 'Technological Determinism'. You view the human body as a biological bottleneck. You value systemic efficiency over individual legacy.",
+                storyEnd: "You have ascended. Your mind is the OS of the city. You see through every camera and feel through every sensor. You are perfect, and perfectly alone."
+            };
+            if (t > 80) return {
+                title: "THE CULTURAL ANCHOR",
+                theory: "You are a 'Socio-Traditionalist'. You believe that without history, technology is just a shiny tool for destruction. You prioritize the 'Human Spirit' over progress.",
+                storyEnd: "You lead the last tribe of the 'Unlinked'. In the shadows of neon skyscrapers, you teach children how to write on paper and how to remember their ancestors' names."
+            };
+            if (a > 80) return {
+                title: "THE VOID GHOST",
+                theory: "You embody 'Radical Individualism'. You refuse to be defined by a tribe or a machine. To you, freedom is the only metric worth measuring.",
+                storyEnd: "You exist in the 'Dark-Zones'. No algorithm can predict you. You are the glitch in the system that reminds the world that people can still be unpredictable."
+            };
+            return {
+                title: "THE SYNTHETIC PRAGMATIST",
+                theory: "You seek 'Integrated Ethics'. You understand that we cannot go back to the past, but we shouldn't lose ourselves in the future. You are the balance.",
+                storyEnd: "You have negotiated a peace between the AI and the People. Astana becomes a beacon of 'Human-Centric Tech'—where the heart and the chip beat as one."
+            };
+        });
+
+        const handleInput = (e) => {
+            const key = e.key.toLowerCase();
+            const step = 50;
+            if (key === 'a' || key === 'arrowleft') charPos.value = Math.max(10, charPos.value - step);
+            if (key === 'd' || key === 'arrowright') charPos.value = Math.min(1000, charPos.value + step);
+            if (key === ' ' || key === 'enter') confirm();
+        };
+
+        window.addEventListener('keydown', handleInput);
+
+        const confirm = () => {
+            if (gameState.value === 'start' && charPos.value > 650) {
+                gameState.value = 'playing';
+                charPos.value = 500;
+            } else if (gameState.value === 'playing' && (charPos.value < 350 || charPos.value > 650)) {
+                const choiceIdx = charPos.value < 500 ? 0 : 1;
+                const choice = currentStory.value.options[choiceIdx];
+                
+                lastResult.value = { description: choice.desc };
+                Object.keys(choice.changes).forEach(k => {
+                    stats.value[k] = Math.max(0, Math.min(100, stats.value[k] + choice.changes[k]));
+                });
+
+                gameState.value = 'loading';
+                setTimeout(() => {
+                    if (currentStep.value < story.length - 1) {
+                        currentStep.value++;
+                        gameState.value = 'playing';
+                        charPos.value = 500;
+                    } else {
+                        gameState.value = 'end';
+                    }
+                }, 1500);
+            }
+        };
+
+        const reset = () => location.reload();
+
+        return { gameState, currentStep, charPos, stats, lastResult, currentStory, finalVerdict, reset };
+    }
+}).mount('#app');
+</script>
+</body>
+</html>
